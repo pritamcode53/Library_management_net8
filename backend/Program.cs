@@ -1,11 +1,9 @@
-using backend.Data;
 using backend.Services;
-using Microsoft.EntityFrameworkCore;
+using backend.DAL;
+using backend.Helpers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using backend.DAL;
-using backend.Helpers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,11 +12,19 @@ var builder = WebApplication.CreateBuilder(args);
 // Add Controllers
 builder.Services.AddControllers();
 
-// Add PostgreSQL DbContext
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+// Get connection string from configuration
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
+var dbInitializer = new DbInitializer(connectionString);
+dbInitializer.Initialize();
+// Register DALs with connection string
+builder.Services.AddScoped<BookDAL>(provider => new BookDAL(connectionString));
+builder.Services.AddScoped<UserDAL>(provider => new UserDAL(connectionString));
 
-// Add JWT Service (utility for token creation)
+// Register Helpers
+builder.Services.AddScoped<BookHelper>();
+builder.Services.AddScoped<UserHelper>();
+
+// Add JWT Service
 builder.Services.AddSingleton<JwtService>();
 
 // JWT Authentication
@@ -32,7 +38,6 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    // Read token from cookie
     options.Events = new JwtBearerEvents
     {
         OnMessageReceived = context =>
@@ -63,7 +68,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactCorsPolicy", policy =>
     {
-        policy.WithOrigins("http://localhost:5173") // React dev server URL
+        policy.WithOrigins("http://localhost:5173")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -74,13 +79,6 @@ builder.Services.AddCors(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Register DAL and Helper
-// ---------------- For Book -----------------------
-builder.Services.AddScoped<BookDAL>();      
-builder.Services.AddScoped<BookHelper>();
-// ---------------- For User -----------------------
-builder.Services.AddScoped<UserDAL>();      
-builder.Services.AddScoped<UserHelper>();
 // ---------------------- Build App ----------------------
 var app = builder.Build();
 
@@ -96,8 +94,6 @@ app.UseHttpsRedirection();
 
 // Enable CORS BEFORE Authentication & Authorization
 app.UseCors("ReactCorsPolicy");
-
-
 
 // Enable Authentication & Authorization
 app.UseAuthentication();

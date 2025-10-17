@@ -1,64 +1,74 @@
-// DAL/BookDAL.cs
-using backend.Data;
+using Dapper;
+using Npgsql;
 using backend.Models;
-using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace backend.DAL
 {
     public class BookDAL
     {
-        private readonly AppDbContext _context;
+        private readonly string _connectionString;
 
-        public BookDAL(AppDbContext context)
+        public BookDAL(string connectionString)
         {
-            _context = context;
+            _connectionString = connectionString;
         }
+
+        private IDbConnection CreateConnection() => new NpgsqlConnection(_connectionString);
 
         public async Task<Book> AddBookAsync(Book book)
         {
-            _context.Books.Add(book);
-            await _context.SaveChangesAsync();
-            return book;
+            const string sql = @"
+                INSERT INTO Books (Title, Author, PublishedYear, CoverImage, AddedByUserId)
+                VALUES (@Title, @Author, @PublishedYear, @CoverImage, @AddedByUserId)
+                RETURNING *;";
+
+            using var conn = CreateConnection();
+            return await conn.QuerySingleAsync<Book>(sql, book);
         }
 
-        public async Task<Book?> GetBookByIdAsync(int id)
+        public async Task UpdateBookAsync(Book book)
         {
-            return await _context.Books.FindAsync(id);
+            const string sql = @"
+                UPDATE Books
+                SET Title = @Title,
+                    Author = @Author,
+                    PublishedYear = @PublishedYear,
+                    CoverImage = @CoverImage
+                WHERE Id = @Id;";
+
+            using var conn = CreateConnection();
+            await conn.ExecuteAsync(sql, book);
         }
 
         public async Task DeleteBookAsync(Book book)
         {
-            _context.Books.Remove(book);
-            await _context.SaveChangesAsync();
+            const string sql = "DELETE FROM Books WHERE Id = @Id;";
+            using var conn = CreateConnection();
+            await conn.ExecuteAsync(sql, book);
         }
 
         public async Task<List<Book>> GetAllBooksAsync()
         {
-            return await _context.Books.ToListAsync();
+            const string sql = "SELECT * FROM Books;";
+            using var conn = CreateConnection();
+            var books = await conn.QueryAsync<Book>(sql);
+            return books.ToList();
         }
 
         public async Task<List<Book>> GetBooksByUserAsync(int userId)
         {
-            return await _context.Books
-                .Where(b => b.AddedByUserId == userId)
-                .ToListAsync();
+            const string sql = "SELECT * FROM Books WHERE AddedByUserId = @userId;";
+            using var conn = CreateConnection();
+            var books = await conn.QueryAsync<Book>(sql, new { userId });
+            return books.ToList();
         }
 
-        public async Task SaveChangesAsync()
-        {
-            await _context.SaveChangesAsync();
-        }
-
-
-        // DAL/BookDAL.cs
         public async Task<Book?> SearchBookByName(string name)
         {
-            if (string.IsNullOrWhiteSpace(name))
-                return null;
-
-            return await _context.Books
-                .FirstOrDefaultAsync(b => EF.Functions.Like(b.Title, $"%{name}%"));
+            const string sql = "SELECT * FROM Books WHERE Title ILIKE @name LIMIT 1;";
+            using var conn = CreateConnection();
+            return await conn.QueryFirstOrDefaultAsync<Book>(sql, new { name = $"%{name}%" });
         }
-
     }
 }

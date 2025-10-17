@@ -1,4 +1,3 @@
-// Helpers/BookHelper.cs
 using backend.DAL;
 using backend.DTOs;
 using backend.Models;
@@ -26,9 +25,9 @@ namespace backend.Helpers
 
             if (dto.CoverImage != null && dto.CoverImage.Length > 0)
             {
-                using var memoryStream = new MemoryStream();
-                await dto.CoverImage.CopyToAsync(memoryStream);
-                book.CoverImage = memoryStream.ToArray();
+                using var ms = new MemoryStream();
+                await dto.CoverImage.CopyToAsync(ms);
+                book.CoverImage = ms.ToArray();
             }
 
             return await _bookDAL.AddBookAsync(book);
@@ -42,19 +41,12 @@ namespace backend.Helpers
 
             if (dto.CoverImage != null && dto.CoverImage.Length > 0)
             {
-                using var memoryStream = new MemoryStream();
-                await dto.CoverImage.CopyToAsync(memoryStream);
-                book.CoverImage = memoryStream.ToArray();
+                using var ms = new MemoryStream();
+                await dto.CoverImage.CopyToAsync(ms);
+                book.CoverImage = ms.ToArray();
             }
 
-            await _bookDAL.SaveChangesAsync();
-            return book;
-        }
-
-        public async Task<Book?> SearchBookByName(string name)
-        {
-            // Call DAL and get a single book
-            var book = await _bookDAL.SearchBookByName(name);
+            await _bookDAL.UpdateBookAsync(book);
             return book;
         }
 
@@ -71,6 +63,11 @@ namespace backend.Helpers
         public async Task<List<Book>> GetBooksByUserAsync(int userId)
         {
             return await _bookDAL.GetBooksByUserAsync(userId);
+        }
+
+        public async Task<Book?> SearchBookByName(string name)
+        {
+            return await _bookDAL.SearchBookByName(name);
         }
     }
 }

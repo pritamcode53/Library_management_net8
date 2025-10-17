@@ -19,12 +19,15 @@ namespace backend.Controllers
         }
 
         // ------------------ Register ------------------
-        [HttpPost("create")]
-        public async Task<ActionResult> CreateUserProfile([FromBody] User user)
-        {
-            if (user == null) return BadRequest(new { message = "User data cannot be empty." });
 
-            var (newUser, token) = await _userHelper.RegisterUserAsync(user, Response);
+        [HttpPost("create")]
+        public async Task<ActionResult> CreateUserProfile([FromBody] RegisterDto registerDto)
+        {
+            if (registerDto == null)
+                return BadRequest(new { message = "User data cannot be empty." });
+
+            var (newUser, token) = await _userHelper.RegisterUserAsync(registerDto, Response);
+
             if (newUser == null)
                 return Conflict(new { message = token });
 
@@ -37,9 +40,11 @@ namespace backend.Controllers
             });
         }
 
+
+
         // ------------------ Login ------------------
         [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] User loginUser)
+        public async Task<IActionResult> Login([FromBody] LoginDto loginUser)
         {
             if (loginUser == null || string.IsNullOrEmpty(loginUser.Email) || string.IsNullOrEmpty(loginUser.Password))
                 return BadRequest(new { message = "Email and password are required" });
